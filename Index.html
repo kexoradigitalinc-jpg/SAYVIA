@@ -1,0 +1,284 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAYVIA - Connect Beyond Words</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f5f7;color:#172033}
+header{background:#101827;color:white;padding:22px}
+.logo{color:#dfbd75;font-size:28px;font-weight:bold;letter-spacing:4px}
+.tagline{font-size:11px;color:#ddd;margin-top:5px}
+main{max-width:650px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:16px;margin-bottom:14px}
+select{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #ddd;border-radius:10px;background:white;font-size:15px}
+label{font-size:13px;font-weight:bold}
+.chat{padding:14px;border-radius:15px;margin:10px 0;background:#f3e8cf;margin-left:20px;overflow-wrap:anywhere}
+.translation{border-top:1px solid #ddd;padding-top:9px;margin-top:9px;color:#176b54}
+.detected{font-size:12px;color:#777;margin-top:7px}
+.composer{display:flex;gap:8px;margin:15px 0}
+input{flex:1;min-width:0;padding:14px;border:1px solid #ddd;border-radius:25px;font-size:15px}
+button{padding:12px 17px;border:0;border-radius:22px;background:#d7b66d;font-weight:bold;cursor:pointer}
+.secondary{background:#e8eaf0}
+#status{font-size:12px;color:#777}
+footer{text-align:center;color:#888;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">SAYVIA 🌍</div>
+<div class="tagline">CONNECT BEYOND WORDS</div>
+</header>
+
+<main>
+<h2>My Messages</h2>
+
+<div class="card">
+<h3>🌐 Translation Settings</h3>
+<label>Writing language</label>
+<select id="source">
+<option value="auto">✨ Automatic Detection</option>
+<option value="en">English</option>
+<option value="fr">French</option>
+<option value="es">Spanish</option>
+<option value="pt">Portuguese</option>
+<option value="de">German</option>
+<option value="it">Italian</option>
+<option value="ar">Arabic</option>
+<option value="zh-CN">Chinese</option>
+<option value="ja">Japanese</option>
+<option value="hi">Hindi</option>
+<option value="sw">Swahili</option>
+<option value="yo">Yoruba</option>
+<option value="ha">Hausa</option>
+<option value="ig">Igbo</option>
+</select>
+
+<label>Reading language</label>
+<select id="target">
+<option value="fr">French</option>
+<option value="en">English</option>
+<option value="es">Spanish</option>
+<option value="pt">Portuguese</option>
+<option value="de">German</option>
+<option value="it">Italian</option>
+<option value="ar">Arabic</option>
+<option value="zh-CN">Chinese</option>
+<option value="ja">Japanese</option>
+<option value="hi">Hindi</option>
+<option value="sw">Swahili</option>
+<option value="yo">Yoruba</option>
+<option value="ha">Hausa</option>
+<option value="ig">Igbo</option>
+</select>
+<p id="settings">Your preferences are saved on this device.</p>
+</div>
+
+<div class="card">
+<h3>💬 Conversation</h3>
+<div id="messages"></div>
+<div class="composer">
+<input id="msg" placeholder="Write a message..." autocomplete="off">
+<button id="sendButton">Send</button>
+</div>
+<p id="status">🌍 SAYVIA is ready.</p>
+<button class="secondary" id="clearButton">Clear conversation</button>
+</div>
+</main>
+
+<footer>SAYVIA © 2026 · Connect Beyond Words</footer>
+
+<script>
+const KEY="sayvia_messages_v3";
+const PREF="sayvia_preferences_v3";
+
+const source=document.getElementById("source");
+const target=document.getElementById("target");
+const box=document.getElementById("msg");
+const messages=document.getElementById("messages");
+const status=document.getElementById("status");
+const button=document.getElementById("sendButton");
+
+const names={
+en:"English",fr:"French",es:"Spanish",pt:"Portuguese",
+de:"German",it:"Italian",ar:"Arabic","zh-CN":"Chinese",
+ja:"Japanese",hi:"Hindi",sw:"Swahili",yo:"Yoruba",
+ha:"Hausa",ig:"Igbo"
+};
+
+function savePreferences(){
+try{
+localStorage.setItem(PREF,JSON.stringify({
+source:source.value,target:target.value
+}));
+}catch(e){
+status.textContent="Could not save preferences in this browser.";
+}
+}
+
+function loadPreferences(){
+try{
+const p=JSON.parse(localStorage.getItem(PREF)||"{}");
+if(p.source)source.value=p.source;
+if(p.target)target.value=p.target;
+}catch(e){}
+}
+
+function updateSettings(){
+document.getElementById("settings").textContent=
+"Writing: "+(source.value==="auto"?"Automatic detection":names[source.value])+
+" | Reading: "+names[target.value];
+savePreferences();
+}
+
+source.onchange=updateSettings;
+target.onchange=updateSettings;
+
+function detectLanguage(text){
+const t=text.toLowerCase();
+if(/[\u0600-\u06FF]/.test(t))return "ar";
+if(/[\u4E00-\u9FFF]/.test(t))return "zh-CN";
+if(/[\u3040-\u30FF]/.test(t))return "ja";
+if(/[\u0900-\u097F]/.test(t))return "hi";
+
+const words={
+fr:["bonjour","merci","comment","salut"],
+es:["hola","gracias","buenos","dias"],
+pt:["olá","obrigado","obrigada","você"],
+de:["guten","morgen","danke","bitte"],
+it:["ciao","grazie","buongiorno"],
+sw:["habari","asante","karibu"],
+yo:["bawo","ẹ káàárọ̀","pẹlẹ"],
+ha:["sannu","na gode","lafiya"],
+ig:["ndewo","daalụ","kedu"]
+};
+
+let best="en",highest=0;
+for(const lang in words){
+let score=0;
+words[lang].forEach(w=>{if(t.includes(w))score++;});
+if(score>highest){highest=score;best=lang;}
+}
+return best;
+}
+
+function saveMessage(m){
+try{
+const saved=JSON.parse(localStorage.getItem(KEY)||"[]");
+saved.push(m);
+localStorage.setItem(KEY,JSON.stringify(saved));
+return true;
+}catch(e){
+status.textContent="Browser storage is unavailable.";
+return false;
+}
+}
+
+function showMessage(m){
+const item=document.createElement("div");
+item.className="chat";
+
+const original=document.createElement("div");
+original.textContent=m.original;
+item.appendChild(original);
+
+const detected=document.createElement("div");
+detected.className="detected";
+detected.textContent="Writing language: "+(names[m.from]||m.from);
+item.appendChild(detected);
+
+const translated=document.createElement("div");
+translated.className="translation";
+translated.textContent=m.translation||"Translation unavailable.";
+item.appendChild(translated);
+
+messages.appendChild(item);
+}
+
+function loadMessages(){
+try{
+const saved=JSON.parse(localStorage.getItem(KEY)||"[]");
+messages.innerHTML="";
+saved.forEach(showMessage);
+}catch(e){
+status.textContent="Could not load saved messages.";
+}
+}
+
+async function send(){
+const value=box.value.trim();
+if(!value)return;
+
+if(new TextEncoder().encode(value).length>450){
+status.textContent="Please send a shorter message.";
+return;
+}
+
+const from=source.value==="auto"?detectLanguage(value):source.value;
+const to=target.value;
+
+const message={
+original:value,
+from:from,
+to:to,
+translation:"Translating..."
+};
+
+box.value="";
+button.disabled=true;
+showMessage(message);
+status.textContent="🌍 Translating...";
+
+try{
+if(from===to){
+message.translation="Same language selected.";
+}else{
+const params=new URLSearchParams();
+params.set("q",value);
+params.set("langpair",from+"|"+to);
+
+const response=await fetch(
+"https://api.mymemory.translated.net/get?"+params.toString()
+);
+if(!response.ok)throw new Error("Connection error");
+
+const data=await response.json();
+if(data.responseStatus!==200)throw new Error("Translation failed");
+
+message.translation=data.responseData.translatedText;
+}
+
+status.textContent="✅ Translation complete!";
+}catch(e){
+message.translation="Translation unavailable. Please try again.";
+status.textContent="Translation connection problem.";
+}
+
+if(!saveMessage(message)){
+status.textContent="Message displayed, but could not be saved.";
+}
+
+loadMessages();
+button.disabled=false;
+}
+
+button.addEventListener("click",send);
+box.addEventListener("keydown",e=>{
+if(e.key==="Enter")send();
+});
+
+document.getElementById("clearButton").onclick=function(){
+if(!confirm("Delete all messages saved in this browser?"))return;
+localStorage.removeItem(KEY);
+loadMessages();
+status.textContent="Conversation cleared.";
+};
+
+loadPreferences();
+updateSettings();
+loadMessages();
+</script>
+</body>
+</html>
