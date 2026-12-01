@@ -1,10 +1,12 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SAYVIA - Connect Beyond Words</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f5f7;color:#172033}
@@ -15,28 +17,65 @@ main{max-width:650px;margin:auto;padding:15px}
 .card{background:white;padding:16px;border-radius:16px;margin-bottom:14px}
 select{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #ddd;border-radius:10px;background:white;font-size:15px}
 label{font-size:13px;font-weight:bold}
+input{width:100%;padding:14px;border:1px solid #ddd;border-radius:12px;font-size:15px;margin:7px 0}
 .chat{padding:14px;border-radius:15px;margin:10px 0;background:#f3e8cf;margin-left:20px;overflow-wrap:anywhere}
 .translation{border-top:1px solid #ddd;padding-top:9px;margin-top:9px;color:#176b54}
 .detected{font-size:12px;color:#777;margin-top:7px}
 .composer{display:flex;gap:8px;margin:15px 0}
-input{flex:1;min-width:0;padding:14px;border:1px solid #ddd;border-radius:25px;font-size:15px}
+.composer input{border-radius:25px;min-width:0;flex:1}
 button{padding:12px 17px;border:0;border-radius:22px;background:#d7b66d;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
 .secondary{background:#e8eaf0}
-#status{font-size:12px;color:#777}
+#status,#authStatus{font-size:12px;color:#777}
+.user-status{font-size:13px;color:#176b54;margin:10px 0}
+.auth-actions{display:flex;gap:8px;flex-wrap:wrap}
+.auth-actions button{flex:1}
 footer{text-align:center;color:#888;font-size:12px;padding:20px}
+.hidden{display:none}
 </style>
 </head>
+
 <body>
+
 <header>
 <div class="logo">SAYVIA 🌍</div>
 <div class="tagline">CONNECT BEYOND WORDS</div>
 </header>
 
 <main>
+
+<h2>Welcome to SAYVIA</h2>
+
+<div class="card">
+<h3>👤 Your Account</h3>
+
+<div id="signedOut">
+<label>Email address</label>
+<input id="email" type="email" placeholder="Enter your email" autocomplete="email">
+
+<label>Password</label>
+<input id="password" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+
+<div class="auth-actions">
+<button id="signupButton">Create Account</button>
+<button id="loginButton" class="secondary">Login</button>
+</div>
+
+<p id="authStatus">Create your SAYVIA account or log in.</p>
+</div>
+
+<div id="signedIn" class="hidden">
+<p class="user-status">✅ You are signed in!</p>
+<p id="userEmail"></p>
+<button id="logoutButton" class="secondary">Logout</button>
+</div>
+</div>
+
 <h2>My Messages</h2>
 
 <div class="card">
 <h3>🌐 Translation Settings</h3>
+
 <label>Writing language</label>
 <select id="source">
 <option value="auto">✨ Automatic Detection</option>
@@ -73,24 +112,150 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
 <option value="ha">Hausa</option>
 <option value="ig">Igbo</option>
 </select>
+
 <p id="settings">Your preferences are saved on this device.</p>
 </div>
 
 <div class="card">
 <h3>💬 Conversation</h3>
 <div id="messages"></div>
+
 <div class="composer">
 <input id="msg" placeholder="Write a message..." autocomplete="off">
 <button id="sendButton">Send</button>
 </div>
+
 <p id="status">🌍 SAYVIA is ready.</p>
 <button class="secondary" id="clearButton">Clear conversation</button>
 </div>
+
 </main>
 
 <footer>SAYVIA © 2026 · Connect Beyond Words</footer>
 
-<script>
+<script type="module">
+
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+
+import {
+getAuth,
+createUserWithEmailAndPassword,
+signInWithEmailAndPassword,
+signOut,
+onAuthStateChanged
+} from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+// FIREBASE CONFIGURATION
+
+const firebaseConfig = {
+apiKey: "AIzaSyDCTffiMgMogh8LmCBoBO_AY-LzWys1_ec",
+authDomain: "sayvia-2641c.firebaseapp.com",
+projectId: "sayvia-2641c",
+storageBucket: "sayvia-2641c.firebasestorage.app",
+messagingSenderId: "129674471563",
+appId: "1:129674471563:web:99af39bf14508229360c8e",
+measurementId: "G-G353ZFVQL1"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+// ACCOUNT ELEMENTS
+
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
+const signedOut = document.getElementById("signedOut");
+const signedIn = document.getElementById("signedIn");
+const authStatus = document.getElementById("authStatus");
+
+function showAuthError(error){
+const messages = {
+"auth/email-already-in-use":"This email already has an account. Please log in.",
+"auth/invalid-email":"Please enter a valid email address.",
+"auth/weak-password":"Your password must contain at least 6 characters.",
+"auth/invalid-credential":"Incorrect email or password. Please try again.",
+"auth/user-not-found":"No account was found. Please create an account.",
+"auth/network-request-failed":"Connection problem. Check your internet."
+};
+
+authStatus.textContent =
+messages[error.code] || "Something went wrong. Please try again.";
+}
+
+// CREATE ACCOUNT
+
+document.getElementById("signupButton").onclick = async function(){
+
+const email = emailInput.value.trim();
+const password = passwordInput.value;
+
+if(!email || !password){
+authStatus.textContent = "Enter your email and password.";
+return;
+}
+
+authStatus.textContent = "Creating your account...";
+
+try{
+await createUserWithEmailAndPassword(auth,email,password);
+authStatus.textContent = "Your SAYVIA account has been created!";
+}catch(error){
+showAuthError(error);
+}
+};
+
+// LOGIN
+
+document.getElementById("loginButton").onclick = async function(){
+
+const email = emailInput.value.trim();
+const password = passwordInput.value;
+
+if(!email || !password){
+authStatus.textContent = "Enter your email and password.";
+return;
+}
+
+authStatus.textContent = "Logging in...";
+
+try{
+await signInWithEmailAndPassword(auth,email,password);
+authStatus.textContent = "Login successful!";
+}catch(error){
+showAuthError(error);
+}
+};
+
+// LOGOUT
+
+document.getElementById("logoutButton").onclick = async function(){
+try{
+await signOut(auth);
+authStatus.textContent = "You have logged out.";
+}catch(error){
+authStatus.textContent = "Could not log out. Try again.";
+}
+};
+
+// CHECK LOGIN STATUS
+
+onAuthStateChanged(auth,function(user){
+
+if(user){
+signedOut.classList.add("hidden");
+signedIn.classList.remove("hidden");
+document.getElementById("userEmail").textContent =
+"Logged in as: " + user.email;
+}else{
+signedIn.classList.add("hidden");
+signedOut.classList.remove("hidden");
+}
+});
+
+// ORIGINAL TRANSLATION FEATURES
+
 const KEY="sayvia_messages_v3";
 const PREF="sayvia_preferences_v3";
 
@@ -114,7 +279,7 @@ localStorage.setItem(PREF,JSON.stringify({
 source:source.value,target:target.value
 }));
 }catch(e){
-status.textContent="Could not save preferences in this browser.";
+status.textContent="Could not save preferences.";
 }
 }
 
@@ -138,6 +303,7 @@ target.onchange=updateSettings;
 
 function detectLanguage(text){
 const t=text.toLowerCase();
+
 if(/[\u0600-\u06FF]/.test(t))return "ar";
 if(/[\u4E00-\u9FFF]/.test(t))return "zh-CN";
 if(/[\u3040-\u30FF]/.test(t))return "ja";
@@ -156,10 +322,16 @@ ig:["ndewo","daalụ","kedu"]
 };
 
 let best="en",highest=0;
+
 for(const lang in words){
 let score=0;
-words[lang].forEach(w=>{if(t.includes(w))score++;});
-if(score>highest){highest=score;best=lang;}
+words[lang].forEach(w=>{
+if(t.includes(w))score++;
+});
+if(score>highest){
+highest=score;
+best=lang;
+}
 }
 return best;
 }
@@ -242,15 +414,18 @@ params.set("langpair",from+"|"+to);
 const response=await fetch(
 "https://api.mymemory.translated.net/get?"+params.toString()
 );
+
 if(!response.ok)throw new Error("Connection error");
 
 const data=await response.json();
+
 if(data.responseStatus!==200)throw new Error("Translation failed");
 
 message.translation=data.responseData.translatedText;
 }
 
 status.textContent="✅ Translation complete!";
+
 }catch(e){
 message.translation="Translation unavailable. Please try again.";
 status.textContent="Translation connection problem.";
@@ -265,6 +440,7 @@ button.disabled=false;
 }
 
 button.addEventListener("click",send);
+
 box.addEventListener("keydown",e=>{
 if(e.key==="Enter")send();
 });
@@ -279,6 +455,8 @@ status.textContent="Conversation cleared.";
 loadPreferences();
 updateSettings();
 loadMessages();
+
 </script>
 </body>
 </html>
+
